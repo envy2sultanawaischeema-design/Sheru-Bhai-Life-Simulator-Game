@@ -4,6 +4,8 @@ export type HeadwearStyle = 'gold-crown' | 'diamond-crown' | 'desi-cap' | 'none'
 
 export type CharacterId = 'sheru' | 'sherni' | 'chhotu';
 
+export type WeaponStyle = 'none' | 'gold-blaster' | 'diamond-blaster' | 'crimson-blaster';
+
 export type VehicleType =
   | 'hypercar'
   | 'diamond-car'
@@ -102,8 +104,12 @@ export interface GameHudState {
   wantedStars: number;
   speedKmh: number;
   altitudeM: number;
+  playerX: number;
+  playerZ: number;
+  playerYaw: number;
   zoneName: string;
   character: CharacterId;
+  weapon: WeaponStyle;
   bodyguardsActive: boolean;
   activeVehicle: VehicleType | null;
   nearbyVehicle: VehicleType | null;

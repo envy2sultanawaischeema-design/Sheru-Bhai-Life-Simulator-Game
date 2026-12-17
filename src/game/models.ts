@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {CharacterId, VehicleType, WardrobeConfig} from './types';
+import {CharacterId, VehicleType, WardrobeConfig, WeaponStyle} from './types';
 
 export interface SheruActorRig {
   group: THREE.Group;
@@ -9,7 +9,7 @@ export interface SheruActorRig {
   leftLeg: THREE.Group;
   rightLeg: THREE.Group;
   headGroup: THREE.Group;
-  maneMesh: THREE.Mesh;
+  maneGroup: THREE.Group;
   suitMeshes: THREE.Mesh[];
   trimMeshes: THREE.Mesh[];
   aviatorGroup: THREE.Group;
@@ -17,6 +17,8 @@ export interface SheruActorRig {
   goldCrownGroup: THREE.Group;
   diamondCrownGroup: THREE.Group;
   capGroup: THREE.Group;
+  blasterGroup: THREE.Group;
+  blasterBodyMesh: THREE.Mesh;
 }
 
 export interface BodyguardRig {
@@ -47,22 +49,22 @@ export interface PoliceRig {
 
 function makeGoldMat() {
   return new THREE.MeshPhysicalMaterial({
-    color: 0xf5c542,
-    metalness: 0.94,
-    roughness: 0.16,
-    anisotropy: 0.7,
-    clearcoat: 0.5,
+    color: 0xd9a426,
+    metalness: 0.92,
+    roughness: 0.18,
+    anisotropy: 0.6,
+    clearcoat: 0.6,
   });
 }
 
 function makeDiamondMat() {
   return new THREE.MeshPhysicalMaterial({
-    color: 0xe0f2fe,
-    metalness: 0.3,
-    roughness: 0.08,
+    color: 0xbae6fd,
+    metalness: 0.45,
+    roughness: 0.1,
     clearcoat: 1.0,
-    emissive: 0x38bdf8,
-    emissiveIntensity: 0.25,
+    emissive: 0x0284c7,
+    emissiveIntensity: 0.15,
   });
 }
 
@@ -74,39 +76,44 @@ export function createSheruBhaiModel(
   group.add(bodyRoot);
 
   const shadowPlane = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.5, 1.5),
+    new THREE.PlaneGeometry(1.7, 1.7),
     new THREE.MeshBasicMaterial({
       map: shadowTex,
       transparent: true,
       depthWrite: false,
-      opacity: 0.55,
+      opacity: 0.52,
     })
   );
   shadowPlane.rotation.x = -Math.PI / 2;
   shadowPlane.position.y = 0.03;
   group.add(shadowPlane);
 
+  // Calibrated ivory-cream suit (rich fabric roughness, never blows out)
   const suitMat = new THREE.MeshStandardMaterial({
-    color: 0xf8fafc,
-    roughness: 0.52,
-    metalness: 0.08,
+    color: 0xe8e2d5,
+    roughness: 0.62,
+    metalness: 0.04,
   });
   const trimMat = makeGoldMat();
   const shirtMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    roughness: 0.4,
+    color: 0xf4f1ea,
+    roughness: 0.55,
   });
   const whiteFurMat = new THREE.MeshStandardMaterial({
-    color: 0xfafaf9,
-    roughness: 0.78,
+    color: 0xe6dfd3,
+    roughness: 0.82,
     metalness: 0.02,
   });
   const maneMat = new THREE.MeshStandardMaterial({
-    color: 0xe2e8f0,
-    roughness: 0.85,
+    color: 0xd6c7ae,
+    roughness: 0.88,
+  });
+  const maneOuterMat = new THREE.MeshStandardMaterial({
+    color: 0xc2af8e,
+    roughness: 0.9,
   });
   const shoeMat = new THREE.MeshStandardMaterial({
-    color: 0x1e293b,
+    color: 0x18181b,
     roughness: 0.25,
     metalness: 0.35,
   });
@@ -114,8 +121,9 @@ export function createSheruBhaiModel(
   const suitMeshes: THREE.Mesh[] = [];
   const trimMeshes: THREE.Mesh[] = [];
 
+  // Broad-shouldered tailored blazer torso
   const torso = new THREE.Mesh(
-    new THREE.BoxGeometry(0.76, 0.92, 0.44),
+    new THREE.BoxGeometry(0.84, 0.94, 0.46),
     suitMat
   );
   torso.position.y = 1.42;
@@ -123,39 +131,74 @@ export function createSheruBhaiModel(
   bodyRoot.add(torso);
   suitMeshes.push(torso);
 
+  // Tailored suit coat skirt / lower hem
+  const coatHem = new THREE.Mesh(
+    new THREE.BoxGeometry(0.86, 0.26, 0.48),
+    suitMat
+  );
+  coatHem.position.set(0, 0.96, 0);
+  coatHem.castShadow = true;
+  bodyRoot.add(coatHem);
+  suitMeshes.push(coatHem);
+
+  // Shirt V & Gold Lion Medallion Chain
   const shirt = new THREE.Mesh(
-    new THREE.BoxGeometry(0.24, 0.58, 0.06),
+    new THREE.BoxGeometry(0.24, 0.56, 0.06),
     shirtMat
   );
-  shirt.position.set(0, 1.52, 0.21);
+  shirt.position.set(0, 1.52, 0.22);
   bodyRoot.add(shirt);
 
   const goldChain = new THREE.Mesh(
-    new THREE.TorusGeometry(0.18, 0.03, 10, 24),
+    new THREE.TorusGeometry(0.18, 0.026, 10, 24),
     trimMat
   );
   goldChain.rotation.x = Math.PI * 0.42;
-  goldChain.position.set(0, 1.72, 0.14);
+  goldChain.position.set(0, 1.72, 0.16);
   bodyRoot.add(goldChain);
   trimMeshes.push(goldChain);
 
-  [-0.1, 0.1].forEach((x) => {
+  const medallion = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.085, 0.085, 0.03, 14),
+    trimMat
+  );
+  medallion.rotation.x = Math.PI / 2;
+  medallion.position.set(0, 1.52, 0.26);
+  bodyRoot.add(medallion);
+  trimMeshes.push(medallion);
+
+  // Ornate Gold Lapel Trim & Pockets
+  [-0.12, 0.12].forEach((x) => {
     const lapel = new THREE.Mesh(
-      new THREE.BoxGeometry(0.08, 0.52, 0.04),
+      new THREE.BoxGeometry(0.075, 0.54, 0.04),
       trimMat
     );
-    lapel.position.set(x, 1.54, 0.22);
+    lapel.position.set(x, 1.54, 0.23);
     lapel.rotation.z = x > 0 ? -0.18 : 0.18;
     bodyRoot.add(lapel);
     trimMeshes.push(lapel);
   });
 
+  const belt = new THREE.Mesh(
+    new THREE.BoxGeometry(0.87, 0.07, 0.49),
+    shoeMat
+  );
+  belt.position.set(0, 1.0, 0);
+  const buckle = new THREE.Mesh(
+    new THREE.BoxGeometry(0.16, 0.09, 0.05),
+    trimMat
+  );
+  buckle.position.set(0, 1.0, 0.24);
+  bodyRoot.add(belt, buckle);
+  trimMeshes.push(buckle);
+
+  // Articulated Legs
   const makeLeg = (x: number) => {
     const pivot = new THREE.Group();
     pivot.position.set(x, 0.96, 0);
 
     const trouser = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.15, 0.13, 0.82, 12),
+      new THREE.CylinderGeometry(0.155, 0.13, 0.82, 12),
       suitMat
     );
     trouser.position.y = -0.41;
@@ -164,34 +207,35 @@ export function createSheruBhaiModel(
     suitMeshes.push(trouser);
 
     const shoe = new THREE.Mesh(
-      new THREE.BoxGeometry(0.26, 0.14, 0.4),
+      new THREE.BoxGeometry(0.26, 0.14, 0.42),
       shoeMat
     );
     shoe.position.set(0, -0.88, 0.06);
     shoe.castShadow = true;
     pivot.add(shoe);
 
-    const buckle = new THREE.Mesh(
+    const shoeBuckle = new THREE.Mesh(
       new THREE.BoxGeometry(0.12, 0.05, 0.04),
       trimMat
     );
-    buckle.position.set(0, -0.82, 0.22);
-    pivot.add(buckle);
-    trimMeshes.push(buckle);
+    shoeBuckle.position.set(0, -0.82, 0.23);
+    pivot.add(shoeBuckle);
+    trimMeshes.push(shoeBuckle);
 
     return pivot;
   };
 
-  const leftLeg = makeLeg(-0.2);
-  const rightLeg = makeLeg(0.2);
+  const leftLeg = makeLeg(-0.21);
+  const rightLeg = makeLeg(0.21);
   bodyRoot.add(leftLeg, rightLeg);
 
+  // Articulated Arms with Gold Cuffs
   const makeArm = (x: number) => {
     const pivot = new THREE.Group();
     pivot.position.set(x, 1.82, 0);
 
     const sleeve = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.13, 0.11, 0.72, 12),
+      new THREE.CylinderGeometry(0.135, 0.115, 0.72, 12),
       suitMat
     );
     sleeve.position.y = -0.34;
@@ -199,13 +243,13 @@ export function createSheruBhaiModel(
     pivot.add(sleeve);
     suitMeshes.push(sleeve);
 
-    const watch = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.125, 0.125, 0.06, 12),
+    const cuff = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.128, 0.128, 0.075, 12),
       trimMat
     );
-    watch.position.y = -0.64;
-    pivot.add(watch);
-    trimMeshes.push(watch);
+    cuff.position.y = -0.64;
+    pivot.add(cuff);
+    trimMeshes.push(cuff);
 
     const paw = new THREE.Mesh(
       new THREE.SphereGeometry(0.11, 12, 10),
@@ -217,89 +261,173 @@ export function createSheruBhaiModel(
     return pivot;
   };
 
-  const leftArm = makeArm(-0.5);
-  const rightArm = makeArm(0.5);
+  const leftArm = makeArm(-0.54);
+  const rightArm = makeArm(0.54);
   bodyRoot.add(leftArm, rightArm);
 
+  // Equipped Royal Blaster attached to right paw
+  const blasterGroup = new THREE.Group();
+  blasterGroup.position.set(0, -0.74, 0.18);
+  const blasterBodyMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.14, 0.18, 0.56),
+    makeGoldMat()
+  );
+  const blasterCore = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.05, 0.05, 0.6, 8),
+    new THREE.MeshStandardMaterial({
+      color: 0xfef08a,
+      emissive: 0xd97706,
+      emissiveIntensity: 0.9,
+    })
+  );
+  blasterCore.rotation.x = Math.PI / 2;
+  blasterCore.position.y = 0.04;
+  blasterGroup.add(blasterBodyMesh, blasterCore);
+  blasterGroup.visible = false;
+  rightArm.add(blasterGroup);
+
+  // Sculpted White Lion Head + Layered Radial Mane
   const headGroup = new THREE.Group();
-  headGroup.position.set(0, 2.22, 0.02);
+  headGroup.position.set(0, 2.24, 0.02);
   bodyRoot.add(headGroup);
 
-  const maneMesh = new THREE.Mesh(
+  const maneGroup = new THREE.Group();
+  headGroup.add(maneGroup);
+
+  // Inner thick mane collar
+  const innerMane = new THREE.Mesh(
     new THREE.DodecahedronGeometry(0.46, 1),
     maneMat
   );
-  maneMesh.position.set(0, 0.02, -0.08);
-  maneMesh.scale.set(1.06, 1.12, 0.92);
-  maneMesh.castShadow = true;
-  headGroup.add(maneMesh);
+  innerMane.position.set(0, 0.01, -0.06);
+  innerMane.scale.set(1.12, 1.18, 0.92);
+  innerMane.castShadow = true;
+  maneGroup.add(innerMane);
 
+  // 16 Radial Sculpted Mane Tuft Petals framing the Lion face!
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const tuft = new THREE.Mesh(
+      new THREE.ConeGeometry(0.16, 0.34, 6),
+      i % 2 === 0 ? maneMat : maneOuterMat
+    );
+    tuft.position.set(
+      Math.cos(a) * 0.42,
+      Math.sin(a) * 0.45 + 0.02,
+      -0.06
+    );
+    tuft.rotation.z = a - Math.PI / 2;
+    tuft.rotation.x = 0.18;
+    tuft.castShadow = true;
+    maneGroup.add(tuft);
+  }
+
+  // Sculpted Face Cranium & Cheekbones
   const face = new THREE.Mesh(
-    new THREE.SphereGeometry(0.32, 18, 14),
+    new THREE.SphereGeometry(0.31, 18, 14),
     whiteFurMat
   );
-  face.position.set(0, 0, 0.08);
+  face.scale.set(0.96, 1.04, 1.05);
+  face.position.set(0, 0.02, 0.09);
   face.castShadow = true;
   headGroup.add(face);
 
-  const snout = new THREE.Mesh(
-    new THREE.BoxGeometry(0.26, 0.18, 0.24),
+  // Lion Brow Ridge
+  const brow = new THREE.Mesh(
+    new THREE.BoxGeometry(0.38, 0.09, 0.18),
     whiteFurMat
   );
-  snout.position.set(0, -0.08, 0.31);
-  headGroup.add(snout);
+  brow.position.set(0, 0.14, 0.3);
+  headGroup.add(brow);
 
-  const nose = new THREE.Mesh(
-    new THREE.SphereGeometry(0.065, 10, 10),
-    new THREE.MeshStandardMaterial({color: 0x334155, roughness: 0.35})
+  // Sculpted Muzzle + Chin Beard
+  const muzzle = new THREE.Mesh(
+    new THREE.BoxGeometry(0.24, 0.16, 0.24),
+    whiteFurMat
   );
-  nose.position.set(0, -0.02, 0.43);
+  muzzle.position.set(0, -0.06, 0.33);
+  headGroup.add(muzzle);
+
+  const chin = new THREE.Mesh(
+    new THREE.ConeGeometry(0.11, 0.18, 6),
+    maneMat
+  );
+  chin.rotation.x = Math.PI;
+  chin.position.set(0, -0.22, 0.28);
+  headGroup.add(chin);
+
+  // Feline Nose & Mouth Line
+  const nose = new THREE.Mesh(
+    new THREE.ConeGeometry(0.065, 0.08, 4),
+    new THREE.MeshStandardMaterial({color: 0x3f2e28, roughness: 0.45})
+  );
+  nose.rotation.x = Math.PI / 2;
+  nose.rotation.z = Math.PI / 4;
+  nose.position.set(0, 0.0, 0.46);
   headGroup.add(nose);
 
+  // Rounded Lion Ears poking through mane
   [-0.26, 0.26].forEach((x) => {
     const ear = new THREE.Mesh(
       new THREE.SphereGeometry(0.095, 10, 10),
       whiteFurMat
     );
-    ear.position.set(x, 0.3, 0.05);
-    headGroup.add(ear);
+    ear.position.set(x, 0.31, 0.08);
+    const innerEar = new THREE.Mesh(
+      new THREE.SphereGeometry(0.055, 8, 8),
+      maneOuterMat
+    );
+    innerEar.position.set(x, 0.31, 0.12);
+    headGroup.add(ear, innerEar);
   });
 
+  // Expressive Amber-Gold Lion Eyes
   const eyeMat = new THREE.MeshStandardMaterial({
-    color: 0x0f172a,
-    roughness: 0.15,
+    color: 0x92400e,
+    roughness: 0.2,
   });
-  [-0.11, 0.11].forEach((x) => {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 10), eyeMat);
-    eye.position.set(x, 0.07, 0.35);
-    headGroup.add(eye);
+  const pupilMat = new THREE.MeshStandardMaterial({
+    color: 0x09090b,
+    roughness: 0.1,
+  });
+  [-0.115, 0.115].forEach((x) => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.044, 10, 10), eyeMat);
+    eye.position.set(x, 0.08, 0.35);
+    const pupil = new THREE.Mesh(
+      new THREE.SphereGeometry(0.022, 8, 8),
+      pupilMat
+    );
+    pupil.position.set(x, 0.08, 0.382);
+    headGroup.add(eye, pupil);
   });
 
+  // Eyewear 1: Gold Aviators
   const aviatorGroup = new THREE.Group();
   const lensMat = new THREE.MeshPhysicalMaterial({
-    color: 0x0f172a,
-    metalness: 0.8,
+    color: 0x090d16,
+    metalness: 0.85,
     roughness: 0.08,
     clearcoat: 1,
   });
   [-0.12, 0.12].forEach((x) => {
     const rim = new THREE.Mesh(
-      new THREE.TorusGeometry(0.09, 0.015, 8, 18),
+      new THREE.TorusGeometry(0.088, 0.015, 8, 18),
       trimMat
     );
-    rim.position.set(x, 0.07, 0.41);
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.082, 16), lensMat);
-    lens.position.set(x, 0.07, 0.412);
+    rim.position.set(x, 0.08, 0.42);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.08, 16), lensMat);
+    lens.position.set(x, 0.08, 0.422);
     aviatorGroup.add(rim, lens);
   });
   const bridge = new THREE.Mesh(
     new THREE.BoxGeometry(0.1, 0.018, 0.02),
     trimMat
   );
-  bridge.position.set(0, 0.09, 0.41);
+  bridge.position.set(0, 0.1, 0.42);
   aviatorGroup.add(bridge);
   headGroup.add(aviatorGroup);
 
+  // Eyewear 2: Diamond Specs
   const diamondSpecsGroup = new THREE.Group();
   const dMat = makeDiamondMat();
   [-0.12, 0.12].forEach((x) => {
@@ -307,26 +435,27 @@ export function createSheruBhaiModel(
       new THREE.BoxGeometry(0.17, 0.11, 0.025),
       dMat
     );
-    frame.position.set(x, 0.07, 0.41);
+    frame.position.set(x, 0.08, 0.42);
     diamondSpecsGroup.add(frame);
   });
   diamondSpecsGroup.visible = false;
   headGroup.add(diamondSpecsGroup);
 
+  // Headwear: Crowns & Desi Cap
   const makeCrown = (mat: THREE.Material) => {
     const crown = new THREE.Group();
     const band = new THREE.Mesh(
       new THREE.CylinderGeometry(0.24, 0.22, 0.12, 16),
       mat
     );
-    band.position.y = 0.41;
+    band.position.y = 0.43;
     crown.add(band);
     for (let i = 0; i < 6; i++) {
       const angle = (i / 6) * Math.PI * 2;
       const spike = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 6), mat);
       spike.position.set(
         Math.cos(angle) * 0.2,
-        0.52,
+        0.54,
         Math.sin(angle) * 0.2
       );
       crown.add(spike);
@@ -344,12 +473,12 @@ export function createSheruBhaiModel(
     new THREE.SphereGeometry(0.32, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2),
     new THREE.MeshStandardMaterial({color: 0x111827, roughness: 0.6})
   );
-  capDome.position.set(0, 0.24, 0.06);
+  capDome.position.set(0, 0.26, 0.06);
   const capBrim = new THREE.Mesh(
     new THREE.CylinderGeometry(0.32, 0.34, 0.03, 16, 1, false, -0.8, 1.6),
     trimMat
   );
-  capBrim.position.set(0, 0.25, 0.22);
+  capBrim.position.set(0, 0.27, 0.22);
   capGroup.add(capDome, capBrim);
   capGroup.visible = false;
   headGroup.add(capGroup);
@@ -362,7 +491,7 @@ export function createSheruBhaiModel(
     leftLeg,
     rightLeg,
     headGroup,
-    maneMesh,
+    maneGroup,
     suitMeshes,
     trimMeshes,
     aviatorGroup,
@@ -370,34 +499,37 @@ export function createSheruBhaiModel(
     goldCrownGroup,
     diamondCrownGroup,
     capGroup,
+    blasterGroup,
+    blasterBodyMesh,
   };
 }
 
 export function applyCharacterAndWardrobe(
   rig: SheruActorRig,
   character: CharacterId,
-  wardrobe: WardrobeConfig
+  wardrobe: WardrobeConfig,
+  weapon: WeaponStyle = 'none'
 ) {
   if (character === 'chhotu') {
     rig.bodyRoot.scale.setScalar(0.68);
-    rig.maneMesh.visible = false;
+    rig.maneGroup.visible = false;
   } else if (character === 'sherni') {
     rig.bodyRoot.scale.set(0.94, 0.96, 0.92);
-    rig.maneMesh.visible = false;
+    rig.maneGroup.visible = false;
   } else {
     rig.bodyRoot.scale.setScalar(1.0);
-    rig.maneMesh.visible = true;
+    rig.maneGroup.visible = true;
   }
 
   const suitColor =
     wardrobe.suit === 'black-premium'
       ? 0x18181b
       : wardrobe.suit === 'white-classic'
-      ? 0xf1f5f9
-      : 0xffffff;
+      ? 0xdcd7cc
+      : 0xe8e2d5;
 
   const trimColor =
-    wardrobe.suit === 'white-classic' ? 0xcbd5e1 : 0xf5c542;
+    wardrobe.suit === 'white-classic' ? 0x94a3b8 : 0xd9a426;
 
   rig.suitMeshes.forEach((m) => {
     const mat = m.material as THREE.MeshStandardMaterial;
@@ -414,6 +546,18 @@ export function applyCharacterAndWardrobe(
   rig.goldCrownGroup.visible = wardrobe.headwear === 'gold-crown';
   rig.diamondCrownGroup.visible = wardrobe.headwear === 'diamond-crown';
   rig.capGroup.visible = wardrobe.headwear === 'desi-cap';
+
+  rig.blasterGroup.visible = weapon !== 'none';
+  if (weapon !== 'none') {
+    const bMat = rig.blasterBodyMesh.material as THREE.MeshStandardMaterial;
+    bMat.color.setHex(
+      weapon === 'diamond-blaster'
+        ? 0x38bdf8
+        : weapon === 'crimson-blaster'
+        ? 0xef4444
+        : 0xd9a426
+    );
+  }
 }
 
 export function createBodyguardModel(
@@ -436,13 +580,13 @@ export function createBodyguardModel(
   group.add(shadow);
 
   const blackSuit = new THREE.MeshStandardMaterial({
-    color: 0x0f172a,
-    roughness: 0.45,
+    color: 0x111827,
+    roughness: 0.5,
     metalness: 0.12,
   });
   const furMat = new THREE.MeshStandardMaterial({
-    color: kind === 'tiger' ? 0xea580c : 0x64748b,
-    roughness: 0.75,
+    color: kind === 'tiger' ? 0xd97706 : 0x64748b,
+    roughness: 0.78,
   });
   const shadesMat = new THREE.MeshStandardMaterial({
     color: 0x020617,
@@ -465,7 +609,13 @@ export function createBodyguardModel(
   tie.position.set(0, 1.5, 0.25);
   group.add(tie);
 
-  const makeLimb = (x: number, y: number, radius: number, len: number, mat: THREE.Material) => {
+  const makeLimb = (
+    x: number,
+    y: number,
+    radius: number,
+    len: number,
+    mat: THREE.Material
+  ) => {
     const pivot = new THREE.Group();
     pivot.position.set(x, y, 0);
     const mesh = new THREE.Mesh(
@@ -499,7 +649,7 @@ export function createBodyguardModel(
   if (kind === 'rhino') {
     const horn = new THREE.Mesh(
       new THREE.ConeGeometry(0.08, 0.36, 8),
-      new THREE.MeshStandardMaterial({color: 0xe2e8f0, roughness: 0.4})
+      new THREE.MeshStandardMaterial({color: 0xd6d3d1, roughness: 0.4})
     );
     horn.rotation.x = Math.PI * 0.35;
     horn.position.set(0, 2.15, 0.44);
@@ -518,19 +668,25 @@ export function createBodyguardModel(
 function makeWheel(radius: number, width: number): THREE.Group {
   const wheel = new THREE.Group();
   const tire = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius, radius, width, 18),
+    new THREE.CylinderGeometry(radius, radius, width, 20),
     new THREE.MeshStandardMaterial({color: 0x111827, roughness: 0.85})
   );
   tire.rotation.z = Math.PI / 2;
   tire.castShadow = true;
 
   const rim = new THREE.Mesh(
-    new THREE.CylinderGeometry(radius * 0.62, radius * 0.62, width + 0.02, 12),
+    new THREE.CylinderGeometry(radius * 0.64, radius * 0.64, width + 0.02, 14),
     makeGoldMat()
   );
   rim.rotation.z = Math.PI / 2;
 
-  wheel.add(tire, rim);
+  const hub = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius * 0.22, radius * 0.22, width + 0.04, 10),
+    new THREE.MeshStandardMaterial({color: 0x0f172a, metalness: 0.9, roughness: 0.2})
+  );
+  hub.rotation.z = Math.PI / 2;
+
+  wheel.add(tire, rim, hub);
   return wheel;
 }
 
@@ -547,18 +703,24 @@ export function createVehicleModel(
 
   const goldMat = makeGoldMat();
   const diamondMat = makeDiamondMat();
+  const obsidianMat = new THREE.MeshPhysicalMaterial({
+    color: 0x090d16,
+    metalness: 0.75,
+    roughness: 0.14,
+    clearcoat: 1.0,
+  });
   const glassMat = new THREE.MeshPhysicalMaterial({
-    color: 0x0f172a,
-    metalness: 0.3,
-    roughness: 0.08,
+    color: 0x090d16,
+    metalness: 0.45,
+    roughness: 0.06,
     clearcoat: 1.0,
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.82,
   });
   const headlightMat = new THREE.MeshStandardMaterial({
     color: 0xfef08a,
-    emissive: 0xfde047,
-    emissiveIntensity: 1.2,
+    emissive: 0xfacc15,
+    emissiveIntensity: 0.95,
   });
   const taillightMat = new THREE.MeshStandardMaterial({
     color: 0xef4444,
@@ -567,12 +729,15 @@ export function createVehicleModel(
   });
 
   const contactShadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(type === 'helicopter' || type === 'jet' ? 7 : 4.2, 6.2),
+    new THREE.PlaneGeometry(
+      type === 'helicopter' || type === 'jet' ? 7 : 4.4,
+      6.4
+    ),
     new THREE.MeshBasicMaterial({
       map: shadowTex,
       transparent: true,
       depthWrite: false,
-      opacity: 0.5,
+      opacity: 0.52,
     })
   );
   contactShadow.rotation.x = -Math.PI / 2;
@@ -581,50 +746,75 @@ export function createVehicleModel(
 
   if (type === 'hypercar' || type === 'diamond-car') {
     const isDiamond = type === 'diamond-car';
-    const paint = isDiamond
+    // Signature Metallic Gold & Black McLaren-style Supercar (from reference screenshot!)
+    const bodyPaint = isDiamond
       ? diamondMat
       : new THREE.MeshPhysicalMaterial({
-          color: 0xf8fafc,
-          metalness: 0.45,
+          color: 0xd49b24,
+          metalness: 0.88,
           roughness: 0.16,
           clearcoat: 1.0,
-          clearcoatRoughness: 0.08,
+          clearcoatRoughness: 0.06,
         });
 
-    const body = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.62, 4.7), paint);
-    body.position.y = 0.62;
-    body.castShadow = true;
-
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.52, 2.1), glassMat);
-    cabin.position.set(0, 1.12, -0.15);
-
-    const stripe = new THREE.Mesh(
-      new THREE.BoxGeometry(0.45, 0.04, 4.72),
-      goldMat
+    // Sculpted extruded supercar profile side-view -> extruded along width
+    const hull = new THREE.Mesh(
+      new THREE.BoxGeometry(2.26, 0.56, 4.75),
+      bodyPaint
     );
-    stripe.position.set(0, 0.94, 0);
+    hull.position.y = 0.58;
+    hull.castShadow = true;
+
+    // Sloped wedge nose hood
+    const hood = new THREE.Mesh(
+      new THREE.BoxGeometry(2.12, 0.28, 1.6),
+      bodyPaint
+    );
+    hood.position.set(0, 0.74, 1.45);
+    hood.rotation.x = 0.18;
+
+    // Gloss black wraparound teardrop canopy
+    const cabin = new THREE.Mesh(
+      new THREE.SphereGeometry(0.96, 18, 12),
+      glassMat
+    );
+    cabin.scale.set(0.94, 0.52, 1.45);
+    cabin.position.set(0, 0.98, -0.15);
+
+    // Side carbon air intakes
+    [-1.12, 1.12].forEach((x) => {
+      const intake = new THREE.Mesh(
+        new THREE.BoxGeometry(0.12, 0.34, 1.4),
+        obsidianMat
+      );
+      intake.position.set(x, 0.62, -0.3);
+      chassisGroup.add(intake);
+    });
 
     const splitter = new THREE.Mesh(
-      new THREE.BoxGeometry(2.28, 0.1, 0.5),
-      goldMat
+      new THREE.BoxGeometry(2.3, 0.08, 0.55),
+      obsidianMat
     );
-    splitter.position.set(0, 0.3, 2.25);
+    splitter.position.set(0, 0.28, 2.25);
 
     const wingPylon = new THREE.Mesh(
-      new THREE.BoxGeometry(1.1, 0.35, 0.15),
-      goldMat
+      new THREE.BoxGeometry(1.1, 0.32, 0.14),
+      obsidianMat
     );
-    wingPylon.position.set(0, 1.02, -2.1);
+    wingPylon.position.set(0, 0.96, -2.08);
 
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.08, 0.48), goldMat);
-    wing.position.set(0, 1.22, -2.15);
+    const wing = new THREE.Mesh(
+      new THREE.BoxGeometry(2.26, 0.08, 0.45),
+      bodyPaint
+    );
+    wing.position.set(0, 1.15, -2.14);
 
     [
-      [-0.78, 0.58, 2.36],
-      [0.78, 0.58, 2.36],
+      [-0.78, 0.58, 2.38],
+      [0.78, 0.58, 2.38],
     ].forEach(([x, y, z]) => {
       const hl = new THREE.Mesh(
-        new THREE.BoxGeometry(0.38, 0.14, 0.08),
+        new THREE.BoxGeometry(0.42, 0.12, 0.08),
         headlightMat
       );
       hl.position.set(x, y, z);
@@ -633,18 +823,18 @@ export function createVehicleModel(
     });
 
     const tail = new THREE.Mesh(
-      new THREE.BoxGeometry(1.8, 0.12, 0.08),
+      new THREE.BoxGeometry(1.88, 0.1, 0.08),
       taillightMat
     );
-    tail.position.set(0, 0.68, -2.36);
+    tail.position.set(0, 0.68, -2.39);
 
-    chassisGroup.add(body, cabin, stripe, splitter, wingPylon, wing, tail);
+    chassisGroup.add(hull, hood, cabin, splitter, wingPylon, wing, tail);
 
     [
-      [-1.08, 0.42, 1.48],
-      [1.08, 0.42, 1.48],
-      [-1.08, 0.42, -1.48],
-      [1.08, 0.42, -1.48],
+      [-1.1, 0.42, 1.48],
+      [1.1, 0.42, 1.48],
+      [-1.1, 0.42, -1.48],
+      [1.1, 0.42, -1.48],
     ].forEach(([x, y, z]) => {
       const w = makeWheel(0.42, 0.34);
       w.position.set(x, y, z);
@@ -652,9 +842,10 @@ export function createVehicleModel(
       wheels.push(w);
     });
   } else if (type === 'suv') {
+    // Royal Gold G-Wagon Luxury SUV (seen in left background of reference image!)
     const paint = new THREE.MeshPhysicalMaterial({
-      color: 0x0f172a,
-      metalness: 0.65,
+      color: 0xd9a426,
+      metalness: 0.88,
       roughness: 0.2,
       clearcoat: 0.9,
     });
@@ -663,31 +854,37 @@ export function createVehicleModel(
     hull.castShadow = true;
 
     const topCabin = new THREE.Mesh(
-      new THREE.BoxGeometry(2.1, 0.85, 3.1),
+      new THREE.BoxGeometry(2.12, 0.85, 3.1),
       paint
     );
     topCabin.position.set(0, 1.82, -0.5);
     topCabin.castShadow = true;
 
     const windshield = new THREE.Mesh(
-      new THREE.BoxGeometry(1.96, 0.68, 3.14),
+      new THREE.BoxGeometry(1.98, 0.66, 3.14),
       glassMat
     );
     windshield.position.set(0, 1.8, -0.5);
 
-    const bullbar = new THREE.Mesh(
-      new THREE.BoxGeometry(2.1, 0.45, 0.22),
-      goldMat
+    const grille = new THREE.Mesh(
+      new THREE.BoxGeometry(1.5, 0.55, 0.14),
+      obsidianMat
     );
-    bullbar.position.set(0, 0.9, 2.46);
+    grille.position.set(0, 0.98, 2.38);
+
+    const bullbar = new THREE.Mesh(
+      new THREE.BoxGeometry(2.1, 0.42, 0.18),
+      obsidianMat
+    );
+    bullbar.position.set(0, 0.85, 2.48);
 
     const roofRack = new THREE.Mesh(
       new THREE.BoxGeometry(1.9, 0.08, 2.4),
-      goldMat
+      obsidianMat
     );
     roofRack.position.set(0, 2.28, -0.5);
 
-    [-0.82, 0.82].forEach((x) => {
+    [-0.86, 0.86].forEach((x) => {
       const hl = new THREE.Mesh(
         new THREE.CylinderGeometry(0.14, 0.14, 0.08, 12),
         headlightMat
@@ -698,7 +895,7 @@ export function createVehicleModel(
       headlights.push(hl);
     });
 
-    chassisGroup.add(hull, topCabin, windshield, bullbar, roofRack);
+    chassisGroup.add(hull, topCabin, windshield, grille, bullbar, roofRack);
 
     [
       [-1.16, 0.52, 1.55],
@@ -714,7 +911,7 @@ export function createVehicleModel(
   } else if (type === 'formula') {
     const paint = new THREE.MeshPhysicalMaterial({
       color: 0xdc2626,
-      metalness: 0.4,
+      metalness: 0.45,
       roughness: 0.18,
       clearcoat: 1.0,
     });
@@ -765,8 +962,8 @@ export function createVehicleModel(
     });
   } else if (type === 'superbike') {
     const paint = new THREE.MeshPhysicalMaterial({
-      color: 0xf59e0b,
-      metalness: 0.75,
+      color: 0xd97706,
+      metalness: 0.78,
       roughness: 0.16,
       clearcoat: 1.0,
     });
@@ -819,9 +1016,9 @@ export function createVehicleModel(
     });
   } else if (type === 'helicopter') {
     const paint = new THREE.MeshPhysicalMaterial({
-      color: 0xf8fafc,
+      color: 0xe7e2d8,
       metalness: 0.35,
-      roughness: 0.2,
+      roughness: 0.22,
       clearcoat: 0.9,
     });
 
@@ -874,7 +1071,7 @@ export function createVehicleModel(
     );
     const blade1 = new THREE.Mesh(
       new THREE.BoxGeometry(7.2, 0.04, 0.26),
-      new THREE.MeshStandardMaterial({color: 0x0f172a, roughness: 0.4})
+      obsidianMat
     );
     blade1.position.y = 0.2;
     const blade2 = blade1.clone();
@@ -949,8 +1146,8 @@ export function createVehicleModel(
       new THREE.CylinderGeometry(0.45, 0.35, 0.4, 12),
       new THREE.MeshStandardMaterial({
         color: 0x38bdf8,
-        emissive: 0x0ea5e9,
-        emissiveIntensity: 1.8,
+        emissive: 0x0284c7,
+        emissiveIntensity: 1.1,
       })
     );
     burner.rotation.x = Math.PI / 2;
@@ -993,8 +1190,8 @@ export function createPoliceCarModel(
     metalness: 0.4,
   });
   const whiteMat = new THREE.MeshStandardMaterial({
-    color: 0xf8fafc,
-    roughness: 0.3,
+    color: 0xe2e8f0,
+    roughness: 0.35,
   });
 
   const body = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.72, 4.4), blackMat);
@@ -1018,7 +1215,7 @@ export function createPoliceCarModel(
     new THREE.MeshStandardMaterial({
       color: 0xef4444,
       emissive: 0xef4444,
-      emissiveIntensity: 1.5,
+      emissiveIntensity: 1.0,
     })
   );
   redBeacon.position.set(-0.28, 1.68, -0.1);
@@ -1028,7 +1225,7 @@ export function createPoliceCarModel(
     new THREE.MeshStandardMaterial({
       color: 0x3b82f6,
       emissive: 0x3b82f6,
-      emissiveIntensity: 1.5,
+      emissiveIntensity: 1.0,
     })
   );
   blueBeacon.position.set(0.28, 1.68, -0.1);

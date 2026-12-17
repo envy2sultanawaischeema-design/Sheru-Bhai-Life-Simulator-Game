@@ -9,6 +9,7 @@ import {
   MobileInputState,
   SuitStyle,
   VehicleType,
+  WeaponStyle,
   WeatherPreset,
 } from './game/types';
 
@@ -17,8 +18,12 @@ const INITIAL_HUD: GameHudState = {
   wantedStars: 0,
   speedKmh: 0,
   altitudeM: 0,
+  playerX: -90,
+  playerZ: -62,
+  playerYaw: Math.PI,
   zoneName: 'Royal Hill Mansion',
   character: 'sheru',
+  weapon: 'gold-blaster',
   bodyguardsActive: false,
   activeVehicle: null,
   nearbyVehicle: null,
@@ -75,6 +80,10 @@ export default function App() {
     engineRef.current?.setCharacter(c);
   };
 
+  const handleSelectWeapon = (w: WeaponStyle) => {
+    engineRef.current?.setWeapon(w);
+  };
+
   const handleChangeWeather = (w: WeatherPreset) => {
     engineRef.current?.applyWeather(w);
   };
@@ -100,6 +109,8 @@ export default function App() {
           onToggleVehicle={() => engineRef.current?.toggleEnterExitVehicle()}
           onMakeItRain={() => engineRef.current?.makeItRain()}
           onHonkBoost={() => engineRef.current?.honkOrBoost()}
+          onFireWeapon={() => engineRef.current?.fireWeapon()}
+          onSelectWeapon={handleSelectWeapon}
           onChangeWeather={handleChangeWeather}
           onToggleMute={() => engineRef.current?.toggleMute()}
           onUpdateWardrobe={handleUpdateWardrobe}

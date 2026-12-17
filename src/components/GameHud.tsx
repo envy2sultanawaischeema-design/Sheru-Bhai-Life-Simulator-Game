@@ -5,7 +5,9 @@ import {
   ChevronDown,
   ChevronUp,
   CloudRain,
+  Crosshair,
   Download,
+  MapPin,
   Moon,
   Shield,
   Shirt,
@@ -29,6 +31,7 @@ import {
   SuitStyle,
   VEHICLE_SPECS,
   VehicleType,
+  WeaponStyle,
   WeatherPreset,
 } from '../game/types';
 
@@ -38,6 +41,8 @@ interface GameHudProps {
   onToggleVehicle: () => void;
   onMakeItRain: () => void;
   onHonkBoost: () => void;
+  onFireWeapon: () => void;
+  onSelectWeapon: (w: WeaponStyle) => void;
   onChangeWeather: (w: WeatherPreset) => void;
   onToggleMute: () => void;
   onUpdateWardrobe: (
@@ -54,7 +59,7 @@ interface GameHudProps {
 }
 
 type DockPanel = 'none' | 'phone' | 'wardrobe';
-type PhoneApp = 'vehicles' | 'crew' | 'bank' | 'camera';
+type PhoneApp = 'vehicles' | 'crew' | 'arsenal' | 'map' | 'bank' | 'camera';
 
 const WEATHER_ORDER: WeatherPreset[] = ['sunny', 'sunset', 'rain', 'night'];
 
@@ -64,6 +69,8 @@ export function GameHud({
   onToggleVehicle,
   onMakeItRain,
   onHonkBoost,
+  onFireWeapon,
+  onSelectWeapon,
   onChangeWeather,
   onToggleMute,
   onUpdateWardrobe,
@@ -123,80 +130,125 @@ export function GameHud({
     ? VEHICLE_SPECS[hud.nearbyVehicle]
     : null;
 
+  // Map player coords (-230..230) to SVG radar (0..200)
+  const mapX = Math.max(12, Math.min(188, ((hud.playerX + 230) / 460) * 200));
+  const mapY = Math.max(12, Math.min(188, ((hud.playerZ + 230) / 460) * 200));
+  const arrowDeg = 180 - (hud.playerYaw * 180) / Math.PI;
+
   return (
     <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-4">
-      {/* Top Row: Minimal Corner Status (Left) + Toast (Center) */}
+      {/* Top Row */}
       <div className="flex items-start justify-between gap-4">
-        <div className="pointer-events-auto rounded-xl border border-amber-400/30 bg-slate-950/88 px-4 py-3 text-white shadow-lg">
-          <div className="flex items-center gap-3 text-xs text-slate-300">
-            <span className="font-semibold text-amber-300">
-              {hud.character === 'sheru'
-                ? 'Sheru Bhai'
-                : hud.character === 'sherni'
-                ? 'Sherni Boss'
-                : 'Chhotu Sheru'}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>{hud.zoneName}</span>
-          </div>
-
-          <div className="mt-1 flex items-baseline gap-4">
-            <div className="font-mono text-xl font-bold tabular-nums text-emerald-400">
-              ${hud.cash.toLocaleString()}
-            </div>
-
-            {/* Wanted Stars */}
-            <div
-              className="flex items-center gap-0.5"
-              aria-label={`Wanted level ${hud.wantedStars} of 5`}
-            >
-              {[1, 2, 3, 4, 5].map((star) => (
-                <Star
-                  key={star}
-                  className={`h-3.5 w-3.5 ${
-                    star <= hud.wantedStars
-                      ? 'fill-amber-400 text-amber-400'
-                      : 'text-slate-700'
-                  }`}
+        <div className="pointer-events-auto flex items-start gap-3">
+          {/* Circular Sky-Blue Mini-Map Radar (matching reference HUD) */}
+          <button
+            type="button"
+            onClick={() => {
+              setDockCollapsed(false);
+              setPhoneApp('map');
+              setActivePanel('phone');
+            }}
+            title="Open Full Island GPS"
+            aria-label="Open Full Island GPS"
+            className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full border-2 border-white/80 bg-sky-300 shadow-lg transition-transform hover:scale-105 cursor-pointer"
+          >
+            <svg viewBox="0 0 200 200" className="h-full w-full">
+              {/* Ocean background */}
+              <rect width="200" height="200" fill="#7dd3fc" />
+              {/* Sandy island shore + lush green island */}
+              <circle cx="100" cy="100" r="88" fill="#e5d3a1" />
+              <circle cx="100" cy="100" r="82" fill="#4ade80" opacity="0.85" />
+              {/* Highway cross lines */}
+              <line x1="100" y1="22" x2="100" y2="178" stroke="#475569" strokeWidth="4" />
+              <line x1="28" y1="100" x2="172" y2="100" stroke="#475569" strokeWidth="4" />
+              {/* Mansion Gold Zone */}
+              <rect x="44" y="44" width="32" height="32" rx="4" fill="#d9a426" opacity="0.9" />
+              {/* Airport Runway */}
+              <rect x="150" y="64" width="12" height="68" rx="2" fill="#334155" />
+              {/* Stadium */}
+              <circle cx="108" cy="145" r="14" fill="#16a34a" stroke="#fff" strokeWidth="2" />
+              {/* Police Precinct */}
+              <rect x="44" y="132" width="18" height="14" rx="2" fill="#2563eb" />
+              {/* Rotating Player Arrow */}
+              <g transform={`translate(${mapX}, ${mapY}) rotate(${arrowDeg})`}>
+                <polygon
+                  points="0,-10 7,8 0,4 -7,8"
+                  fill="#ffffff"
+                  stroke="#0f172a"
+                  strokeWidth="2"
                 />
-              ))}
-            </div>
-          </div>
+              </g>
+            </svg>
+          </button>
 
-          {(hud.activeVehicle || hud.isVaultActive) && (
-            <div className="mt-1.5 flex items-center gap-3 border-t border-white/10 pt-1.5 font-mono text-xs tabular-nums text-slate-200">
-              {activeSpec && (
-                <>
-                  <span className="text-amber-300">{activeSpec.name}</span>
-                  <span>{hud.speedKmh} km/h</span>
-                  {activeSpec.isAircraft && (
-                    <span className="text-sky-300">ALT {hud.altitudeM}m</span>
-                  )}
-                </>
-              )}
-              {hud.isVaultActive && (
-                <span className="text-amber-300">
-                  Royal Vault Income +$25k/sec
-                </span>
-              )}
+          <div className="rounded-xl border border-amber-400/35 bg-slate-950/88 px-4 py-2.5 text-white shadow-lg">
+            <div className="flex items-center gap-2.5 text-xs text-slate-300">
+              <span className="font-semibold text-amber-300">
+                {hud.character === 'sheru'
+                  ? 'Sheru Bhai'
+                  : hud.character === 'sherni'
+                  ? 'Sherni Boss'
+                  : 'Chhotu Sheru'}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>{hud.zoneName}</span>
             </div>
-          )}
+
+            <div className="mt-1 flex items-baseline gap-4">
+              <div className="font-mono text-xl font-bold tabular-nums text-emerald-400">
+                ${hud.cash.toLocaleString()}
+              </div>
+
+              <div
+                className="flex items-center gap-0.5"
+                aria-label={`Wanted level ${hud.wantedStars} of 5`}
+              >
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <Star
+                    key={star}
+                    className={`h-3.5 w-3.5 ${
+                      star <= hud.wantedStars
+                        ? 'fill-amber-400 text-amber-400'
+                        : 'text-slate-700'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {(hud.activeVehicle || hud.isVaultActive) && (
+              <div className="mt-1.5 flex items-center gap-3 border-t border-white/10 pt-1.5 font-mono text-xs tabular-nums text-slate-200">
+                {activeSpec && (
+                  <>
+                    <span className="text-amber-300">{activeSpec.name}</span>
+                    <span>{hud.speedKmh} km/h</span>
+                    {activeSpec.isAircraft && (
+                      <span className="text-sky-300">ALT {hud.altitudeM}m</span>
+                    )}
+                  </>
+                )}
+                {hud.isVaultActive && (
+                  <span className="text-amber-300">
+                    Royal Vault Income +$25k/sec
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* Center Notification Toast */}
         {hud.lastToast && (
           <div className="rounded-lg border border-amber-400/40 bg-slate-950/90 px-4 py-2 text-xs font-semibold text-amber-200 shadow-lg">
             {hud.lastToast}
           </div>
         )}
 
-        {/* Top-Right Compact Controls Legend + Touch Toggle */}
         <div className="pointer-events-auto hidden sm:flex items-center gap-2 rounded-xl border border-white/15 bg-slate-950/85 px-3.5 py-2 text-[11px] text-slate-300">
           <span>WASD Move</span>
           <span aria-hidden="true">·</span>
-          <span>Drag Look</span>
-          <span aria-hidden="true">·</span>
           <span>E Drive</span>
+          <span aria-hidden="true">·</span>
+          <span>G Fire</span>
           <span aria-hidden="true">·</span>
           <span>R Cash</span>
           <span aria-hidden="true">·</span>
@@ -210,7 +262,7 @@ export function GameHud({
         </div>
       </div>
 
-      {/* Optional On-Screen Touch Driving / Walking Controls */}
+      {/* Optional Touch Pad */}
       {showTouchPad && (
         <div className="pointer-events-auto flex items-end justify-between px-2 pb-20">
           <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-white/15 bg-slate-950/85 p-2">
@@ -290,11 +342,9 @@ export function GameHud({
       )}
 
       {/* Collapsible Unified Bottom Control Dock */}
-      <div className="pointer-events-auto mx-auto flex w-full max-w-4xl flex-col items-center">
-        {/* Popover Drawer above Dock (Gold-and-Ivory Smartphone OR Wardrobe) */}
+      <div className="pointer-events-auto mx-auto flex w-full max-w-5xl flex-col items-center">
         {!dockCollapsed && activePanel === 'phone' && (
-          <div className="mb-2.5 w-full max-w-md overflow-hidden rounded-2xl border-2 border-amber-400/70 bg-slate-950/95 text-white shadow-2xl">
-            {/* Gold-and-Ivory Phone Header */}
+          <div className="mb-2.5 w-full max-w-lg overflow-hidden rounded-2xl border-2 border-amber-400/70 bg-slate-950/95 text-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-amber-400/25 bg-gradient-to-r from-amber-500/20 to-slate-900 px-4 py-2.5">
               <div className="text-xs font-bold tracking-wide text-amber-300">
                 SHERU GOLD PHONE
@@ -309,12 +359,13 @@ export function GameHud({
               </button>
             </div>
 
-            {/* Phone App Tabs */}
-            <div className="grid grid-cols-4 gap-1 border-b border-white/10 bg-slate-900/90 p-1.5">
+            <div className="grid grid-cols-6 gap-1 border-b border-white/10 bg-slate-900/90 p-1.5">
               {(
                 [
                   {id: 'vehicles', label: 'Garage', icon: Car},
                   {id: 'crew', label: 'Crew', icon: Users},
+                  {id: 'arsenal', label: 'Arsenal', icon: Crosshair},
+                  {id: 'map', label: 'GPS', icon: MapPin},
                   {id: 'bank', label: 'Bank', icon: Banknote},
                   {id: 'camera', label: 'Snap', icon: Camera},
                 ] as const
@@ -323,7 +374,7 @@ export function GameHud({
                   key={id}
                   type="button"
                   onClick={() => setPhoneApp(id)}
-                  className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`flex items-center justify-center gap-1 rounded-lg py-2 text-[11px] font-semibold transition-colors cursor-pointer ${
                     phoneApp === id
                       ? 'bg-amber-400 text-slate-950'
                       : 'text-slate-300 hover:bg-white/10'
@@ -335,8 +386,7 @@ export function GameHud({
               ))}
             </div>
 
-            {/* Phone App Body */}
-            <div className="max-h-64 overflow-y-auto p-3.5">
+            <div className="max-h-68 overflow-y-auto p-3.5">
               {phoneApp === 'vehicles' && (
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {(Object.keys(VEHICLE_SPECS) as VehicleType[]).map((type) => {
@@ -353,7 +403,9 @@ export function GameHud({
                       >
                         <div className="flex w-full items-center justify-between text-[11px] text-amber-300">
                           <span>{spec.category}</span>
-                          <span className="font-mono">{spec.topSpeedKmh} km/h</span>
+                          <span className="font-mono">
+                            {spec.topSpeedKmh} km/h
+                          </span>
                         </div>
                         <div className="mt-1 text-xs font-bold text-white">
                           {spec.name}
@@ -412,10 +464,66 @@ export function GameHud({
                         <span>Tiger & Rhino Bodyguards</span>
                       </span>
                       <span>
-                        {hud.bodyguardsActive ? 'Active (Dismiss)' : 'Recruit Now'}
+                        {hud.bodyguardsActive
+                          ? 'Active (Dismiss)'
+                          : 'Recruit Now'}
                       </span>
                     </button>
                   </div>
+                </div>
+              )}
+
+              {phoneApp === 'arsenal' && (
+                <div className="space-y-3">
+                  <div className="text-xs text-slate-400">
+                    Choose your Royal Blaster skin (Press G or Fire button to blast crates & police):
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(
+                      [
+                        {id: 'gold-blaster', label: 'Royal Gold Blaster'},
+                        {id: 'diamond-blaster', label: 'Diamond Ice Blaster'},
+                        {id: 'crimson-blaster', label: 'Crimson Boss Blaster'},
+                        {id: 'none', label: 'Holster Weapon'},
+                      ] as const
+                    ).map((w) => (
+                      <button
+                        key={w.id}
+                        type="button"
+                        onClick={() => onSelectWeapon(w.id)}
+                        className={`rounded-xl border px-3 py-2.5 text-xs font-semibold cursor-pointer ${
+                          hud.weapon === w.id
+                            ? 'border-amber-400 bg-amber-400/20 text-amber-200'
+                            : 'border-white/10 bg-slate-900 text-slate-300 hover:bg-slate-800'
+                        }`}
+                      >
+                        {w.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {phoneApp === 'map' && (
+                <div className="flex flex-col items-center gap-2">
+                  <div className="text-xs font-semibold text-amber-300">
+                    Royal Island GPS ({hud.playerX}, {hud.playerZ})
+                  </div>
+                  <svg
+                    viewBox="0 0 200 200"
+                    className="h-48 w-48 rounded-xl border border-white/15 bg-sky-900/60"
+                  >
+                    <circle cx="100" cy="100" r="88" fill="#15803d" opacity="0.7" />
+                    <rect x="42" y="42" width="32" height="32" fill="#f5c542" opacity="0.55" rx="3" />
+                    <text x="58" y="61" fontSize="7" fill="#fff" textAnchor="middle">Mansion</text>
+                    <rect x="150" y="65" width="14" height="68" fill="#334155" />
+                    <text x="157" y="100" fontSize="7" fill="#fff" textAnchor="middle">Airport</text>
+                    <circle cx="108" cy="145" r="14" fill="#22c55e" stroke="#fff" strokeWidth="1.5" />
+                    <text x="108" y="147" fontSize="6.5" fill="#fff" textAnchor="middle">Stadium</text>
+                    <rect x="44" y="132" width="18" height="14" fill="#2563eb" rx="2" />
+                    <text x="53" y="141" fontSize="6" fill="#fff" textAnchor="middle">Police</text>
+                    <circle cx={mapX} cy={mapY} r="5.5" fill="#facc15" stroke="#0f172a" strokeWidth="1.5" />
+                  </svg>
                 </div>
               )}
 
@@ -429,7 +537,7 @@ export function GameHud({
                       ${hud.cash.toLocaleString()}
                     </div>
                     <div className="mt-1 text-[11px] text-amber-300">
-                      Visit the Gold Vault inside Royal Hill Mansion for +$25k/sec
+                      Smash Gold Crates (+$10k) or stand in Vault (+$25k/sec)
                     </div>
                   </div>
                   <button
@@ -602,7 +710,6 @@ export function GameHud({
           </div>
         )}
 
-        {/* Collapse/Expand Toggle Tab */}
         <button
           type="button"
           onClick={() => setDockCollapsed((c) => !c)}
@@ -621,7 +728,6 @@ export function GameHud({
           )}
         </button>
 
-        {/* Bottom Dock Action Bar */}
         {!dockCollapsed && (
           <div className="flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-slate-950/90 p-2 text-white shadow-2xl">
             <button
@@ -653,6 +759,17 @@ export function GameHud({
                   : 'Enter Vehicle (E)'}
               </span>
             </button>
+
+            {hud.weapon !== 'none' && (
+              <button
+                type="button"
+                onClick={onFireWeapon}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 px-3 py-2 text-xs font-bold text-white hover:bg-rose-400 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Crosshair className="h-3.5 w-3.5" />
+                <span>Fire (G)</span>
+              </button>
+            )}
 
             {hud.activeVehicle && (
               <button

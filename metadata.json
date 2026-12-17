@@ -1,0 +1,6 @@
+{
+  "name": "KMP Architecture Notes (Roman Urdu)",
+  "description": "Complete Roman Urdu study notes and interactive architecture guide for Kotlin Multiplatform, Ktor, SQLDelight/Room, Koin DI, Coroutine StateFlows, and iOS Interop.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
